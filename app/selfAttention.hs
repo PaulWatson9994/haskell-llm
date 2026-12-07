@@ -1,8 +1,8 @@
-module SelfAttention where
+module SelfAttention(attentionWeights2) where
 
 import Data.Matrix
-import Data.Vector
 import System.Random (randomRIO)
+import Data.List (foldl')
 
 type Embedding = [Double]
 
@@ -22,20 +22,27 @@ type Embedding = [Double]
 
 -- Implement the Self Attention algorithms described on p64-71 of [RAS25]
 
-attentionScores:: [Embedding] -> Int -> IO (Matrix Double)
-attentionScores embeddings outputEmbeddingSize = do
-    let embeddingsMatrix = fromLists embeddings
-        queries <- mkQueries embeddings outputEmbeddingSize
-        keys <- mkKeys embeddings outputEmbeddingSize
-    return $ queries * transpose keys
+attentionScores:: [Embedding] -> Int -> Matrix Double
+attentionScores embeddings outputEmbeddingSize = 
+        -- embeddingsMatrix = fromLists embeddings
+        let queries = mkQueries embeddings outputEmbeddingSize
+            keys = mkKeys embeddings outputEmbeddingSize
+        in queries * transpose keys
 
 attentionWeights:: Matrix Double -> Matrix Double -> Matrix Double
 attentionWeights attentionScores keys = softmaxRows $ attentionScores / (sqrt $ fromIntegral (ncols keys))
 
+attentionWeights2:: [Embedding] -> Int -> Matrix Double
+attentionWeights2 embeddings outputEmbeddingSize = 
+    let
+        keys = mkKeys embeddings outputEmbeddingSize
+        scores = attentionScores embeddings outputEmbeddingSize
+    in softmaxRows $ scores / (sqrt $ fromIntegral (ncols keys))
+
 contextVectors:: Matrix Double -> Matrix Double -> Matrix Double
 contextVectors attentionWeights values = attentionWeights * values
 
-mkKeys:: [Embedding] -> Int -> IO (Matrix Double)
+mkKeys:: [Embedding] -> Int -> Matrix Double
 -- [RAS25 p70]
 -- Create the key matrix for self-attention given a sequence of input embeddings and the output embedding size.
 -- The key matrix is computed as the product of the input embeddings matrix and a randomly initialized weight matrix.
@@ -47,7 +54,7 @@ mkKeys:: [Embedding] -> Int -> IO (Matrix Double)
 --   the key matrix.
 mkKeys = mkProjection
 
-mkValues:: [Embedding] -> Int -> IO (Matrix Double)
+mkValues:: [Embedding] -> Int -> Matrix Double
 -- [RAS25 p70]
 -- Create the value matrix for self-attention given a sequence of input embeddings and the output embedding size.
 -- The value matrix is computed as the product of the input embeddings matrix and a randomly initialized weight matrix.
@@ -59,7 +66,7 @@ mkValues:: [Embedding] -> Int -> IO (Matrix Double)
 --   the value matrix.
 mkValues = mkProjection
 
-mkQueries:: [Embedding] -> Int -> IO (Matrix Double)
+mkQueries:: [Embedding] -> Int -> Matrix Double
 -- [RAS25 p70]
 -- Create the query matrix for self-attention given a sequence of input embeddings and the output embedding size.
 -- The query matrix is computed as the product of the input embeddings matrix and a randomly initialized weight matrix.
@@ -71,7 +78,7 @@ mkQueries:: [Embedding] -> Int -> IO (Matrix Double)
 --   the query matrix.
 mkQueries = mkProjection
 
-mkProjection:: [Embedding] -> Int -> IO (Matrix Double)
+mkProjection:: [Embedding] -> Int -> Matrix Double
 -- [RAS25 p70]
 -- Create the projection matrix for self-attention given a sequence of input embeddings and the output embedding size.
 -- The projection matrix is computed as the product of the input embeddings matrix and a randomly initialized weight matrix.
@@ -81,16 +88,15 @@ mkProjection:: [Embedding] -> Int -> IO (Matrix Double)
 --   outputEmbeddingSize: Size of the output embeddings.
 -- Returns:
 --   the projection matrix.
-mkProjection embeddings outputEmbeddingSize = do
+mkProjection embeddings outputEmbeddingSize = 
     let embeddingsMatrix = fromLists embeddings
         inputEmbeddingSize = ncols embeddingsMatrix
-        weights <- mkRandomMatrix inputEmbeddingSize outputEmbeddingSize
-    return $ embeddingsMatrix * weights
+        weights = mkRandomMatrix inputEmbeddingSize outputEmbeddingSize
+        in embeddingsMatrix * weights
 
-mkRandomMatrix:: Int -> Int -> IO (Matrix Double)
-mkRandomMatrix rows cols = do
-    mat <- matrix rows cols (\_ -> randomRIO (-0.1, 0.1))
-    return mat
+mkRandomMatrix:: Int -> Int -> Matrix Double
+mkRandomMatrix rows cols = 
+    matrix rows cols (\_ -> randomRIO (-0.1, 0.1))
 
 softmaxRows :: Matrix Double -> Matrix Double
 -- apply softmax to each row of a matrix
@@ -100,13 +106,13 @@ softmaxRows :: Matrix Double -> Matrix Double
 --   Matrix with softmax applied to each row.
 softmaxRows m =
     let rows = toLists m
-        smRows = map softmax rows
+        smRows = Prelude.map softmax rows
     in fromLists smRows
 
 -- Numerically stable softmax for a list of Doubles
 softmax :: [Double] -> [Double]
 softmax xs =
-    let maxX = maximum xs
-        exps = map (\x -> exp (x - maxX)) xs  -- subtract max for stability
+    let maxX = Prelude.maximum xs
+        exps = Prelude.map (\x -> exp (x - maxX)) xs  -- subtract max for stability
         sumExps = foldl' (+) 0 exps
-    in map (/ sumExps) exps
+    in Prelude.map (/ sumExps) exps
