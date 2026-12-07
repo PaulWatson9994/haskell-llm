@@ -117,7 +117,7 @@ unitTests = testGroup "Unit tests"
         assertApproxEqualEmbedding 1e-1 (contextVector contextTestEmbeddingsP57 2) contextVectorP57
 
   , testCase "All Context Vectors Test" $
-        assertBool "All context vectors approximately equal" $
+        assertBool "All context vectors correct" $
             all (uncurry (approxEqualLists 1e-1)) (zip (allContextVectors contextTestEmbeddingsP57) contextVectorsP63)
   ]
 
