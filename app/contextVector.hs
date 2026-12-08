@@ -1,5 +1,5 @@
 module ContextVector(contextVector, attentionWeights, allAttentionWeights, allContextVectors) where
-import Data.List (foldl', foldl1)
+import Data.List (foldl')
 
 type Embedding = [Double]
 

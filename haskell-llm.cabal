@@ -79,6 +79,7 @@ executable haskell-llm
                     , PositionalEmbeddings
                     , ContextVector
                     , SelfAttention
+                    , CausalAttention
 
     build-depends:    base >= 4.7
 --                    , http-conduit
@@ -107,6 +108,7 @@ executable tastyTest
                     , PositionalEmbeddings
                     , ContextVector
                     , SelfAttention
+                    , CausalAttention
                     
     -- Other library packages from which modules are imported.
     build-depends:    base >= 4.7

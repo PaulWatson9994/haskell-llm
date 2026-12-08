@@ -1,7 +1,9 @@
 module CausalAttention (causalAttentionScores) where
 -- [RAS25 p74]
-import Data.Matrix
-import SelfAttention (attentionWeights2)
+import Data.Matrix (Matrix, matrix, nrows, elementwise, toLists, fromLists)
+import SelfAttention (SelfAttentionParams, attentionWeights2)
+
+type Embedding = [Double]
 
 
 -- Copyright 2026 Newcastle University.
@@ -26,19 +28,20 @@ trilMask :: Int -> Matrix Double
 trilMask n = matrix n n (\(i, j) -> if i >= j then 1.0 else 0.0)
 
 
--- Compute the causal attention scores for a sequence of embeddings.    
-causalAttentionScores :: [Embedding] -> Int ->  Matrix Double
-causalAttentionScores embeddings outputEmbeddingSize = do
-    let attentionWeights = attentionWeights2 embeddings outputEmbeddingSize
-    let mask = trilMask (nrows attentionWeights)
-    let maskedAttentionWeights = attentionWeights (*) mask
-    let normalisedMaskedAttentionWeights = normaliseMatrix maskedAttentionWeights
-        in normalisedMaskedAttentionWeights
+-- Compute the causal attention scores for a sequence of embeddings.
+-- The self-attention weights are masked so that each token only attends to itself
+-- and earlier tokens, then each row is renormalised to sum to 1.
+causalAttentionScores :: SelfAttentionParams -> [Embedding] -> Matrix Double
+causalAttentionScores params embeddings =
+    let attentionWeights = attentionWeights2 params embeddings
+        mask = trilMask (nrows attentionWeights)
+        maskedAttentionWeights = elementwise (*) attentionWeights mask
+    in normaliseMatrix maskedAttentionWeights
 
 normaliseMatrix:: Matrix Double -> Matrix Double
 -- Normalise a matrix by dividing each element by the sum of the elements in its row
 normaliseMatrix m =
-       let rows = toLists m
-       let rowSums = map sum rows
-       let normalisedRows = [map (/ total) row | (row, total) <- zip rows rowSums]
-            in fromLists normalisedRows
+    let rows = toLists m
+        rowSums = map sum rows
+        normalisedRows = [map (/ total) row | (row, total) <- zip rows rowSums]
+    in fromLists normalisedRows

@@ -1,7 +1,13 @@
-module SelfAttention(attentionWeights2) where
+module SelfAttention
+    ( SelfAttentionParams(..)
+    , mkSelfAttentionParams
+    , attentionWeights2
+    , selfAttention
+    ) where
 
-import Data.Matrix
+import Data.Matrix(fromLists, fromList, toLists, ncols, transpose, Matrix, multStd, scaleMatrix)
 import System.Random (randomRIO)
+import Control.Monad (replicateM)
 import Data.List (foldl')
 
 type Embedding = [Double]
@@ -22,81 +28,91 @@ type Embedding = [Double]
 
 -- Implement the Self Attention algorithms described on p64-71 of [RAS25]
 
-attentionScores:: [Embedding] -> Int -> Matrix Double
-attentionScores embeddings outputEmbeddingSize = 
-        -- embeddingsMatrix = fromLists embeddings
-        let queries = mkQueries embeddings outputEmbeddingSize
-            keys = mkKeys embeddings outputEmbeddingSize
-        in queries * transpose keys
+-- The trainable weight matrices for self-attention [RAS25 p66].
+-- Each has shape (input embedding size x output embedding size).
+-- They are created once and shared by every call, so that the queries, keys and
+-- values are always computed with the same weights.
+data SelfAttentionParams = SelfAttentionParams
+    { wQuery :: Matrix Double
+    , wKey   :: Matrix Double
+    , wValue :: Matrix Double
+    }
+
+mkSelfAttentionParams:: Int -> Int -> IO SelfAttentionParams
+-- Randomly initialise the query, key and value weight matrices.
+-- Parameters:
+--   inputEmbeddingSize: Size of the input embeddings.
+--   outputEmbeddingSize: Size of the output embeddings.
+-- Returns:
+--   the self-attention parameters.
+mkSelfAttentionParams inputEmbeddingSize outputEmbeddingSize =
+    do
+        q <- mkRandomMatrix inputEmbeddingSize outputEmbeddingSize
+        k <- mkRandomMatrix inputEmbeddingSize outputEmbeddingSize
+        v <- mkRandomMatrix inputEmbeddingSize outputEmbeddingSize
+        return $ SelfAttentionParams { wQuery = q, wKey = k, wValue = v }
+
+attentionScores:: SelfAttentionParams -> [Embedding] -> Matrix Double
+attentionScores params embeddings =
+        let queries = mkQueries params embeddings
+            keys = mkKeys params embeddings
+        in multStd queries (transpose keys)
 
 attentionWeights:: Matrix Double -> Matrix Double -> Matrix Double
-attentionWeights attentionScores keys = softmaxRows $ attentionScores / (sqrt $ fromIntegral (ncols keys))
+-- Scale the scores by 1/sqrt(key dimension) and apply softmax to each row.
+attentionWeights scores keys =
+    softmaxRows $ scaleMatrix (1 / sqrt (fromIntegral (ncols keys))) scores
 
-attentionWeights2:: [Embedding] -> Int -> Matrix Double
-attentionWeights2 embeddings outputEmbeddingSize = 
+attentionWeights2:: SelfAttentionParams -> [Embedding] -> Matrix Double
+attentionWeights2 params embeddings =
     let
-        keys = mkKeys embeddings outputEmbeddingSize
-        scores = attentionScores embeddings outputEmbeddingSize
-    in softmaxRows $ scores / (sqrt $ fromIntegral (ncols keys))
+        keys = mkKeys params embeddings
+        scores = attentionScores params embeddings
+    in attentionWeights scores keys
 
 contextVectors:: Matrix Double -> Matrix Double -> Matrix Double
-contextVectors attentionWeights values = attentionWeights * values
+contextVectors weights values = multStd weights values
 
-mkKeys:: [Embedding] -> Int -> Matrix Double
+selfAttention:: SelfAttentionParams -> [Embedding] -> Matrix Double
+-- [RAS25 p71]
+-- Compute the context vectors for a sequence of input embeddings.
+selfAttention params embeddings =
+    contextVectors (attentionWeights2 params embeddings) (mkValues params embeddings)
+
+mkKeys:: SelfAttentionParams -> [Embedding] -> Matrix Double
+-- [RAS25 p66]
+-- Create the key matrix: the input embeddings matrix multiplied by the key weight matrix.
+mkKeys params = mkProjection (wKey params)
+
+mkValues:: SelfAttentionParams -> [Embedding] -> Matrix Double
+-- [RAS25 p66]
+-- Create the value matrix: the input embeddings matrix multiplied by the value weight matrix.
+mkValues params = mkProjection (wValue params)
+
+mkQueries:: SelfAttentionParams -> [Embedding] -> Matrix Double
+-- [RAS25 p66]
+-- Create the query matrix: the input embeddings matrix multiplied by the query weight matrix.
+mkQueries params = mkProjection (wQuery params)
+
+mkProjection:: Matrix Double -> [Embedding] -> Matrix Double
 -- [RAS25 p70]
--- Create the key matrix for self-attention given a sequence of input embeddings and the output embedding size.
--- The key matrix is computed as the product of the input embeddings matrix and a randomly initialized weight matrix.
--- The weight matrix is randomly initialized with values between -0.1 and 0.1.
+-- Project a sequence of input embeddings with a weight matrix.
 -- Parameters:
+--   weights: Weight matrix (input embedding size x output embedding size).
 --   embeddings: List of input embeddings.
---   outputEmbeddingSize: Size of the output embeddings.
 -- Returns:
---   the key matrix.
-mkKeys = mkProjection
+--   the projection matrix (number of embeddings x output embedding size).
+mkProjection weights embeddings = multStd (mkEmbeddingsMatrix embeddings) weights
 
-mkValues:: [Embedding] -> Int -> Matrix Double
--- [RAS25 p70]
--- Create the value matrix for self-attention given a sequence of input embeddings and the output embedding size.
--- The value matrix is computed as the product of the input embeddings matrix and a randomly initialized weight matrix.
--- The weight matrix is randomly initialized with values between -0.1 and 0.1.
--- Parameters:
---   embeddings: List of input embeddings.
---   outputEmbeddingSize: Size of the output embeddings.
--- Returns:
---   the value matrix.
-mkValues = mkProjection
+mkEmbeddingsMatrix:: [Embedding] -> Matrix Double
+mkEmbeddingsMatrix embeddings = fromLists embeddings
 
-mkQueries:: [Embedding] -> Int -> Matrix Double
--- [RAS25 p70]
--- Create the query matrix for self-attention given a sequence of input embeddings and the output embedding size.
--- The query matrix is computed as the product of the input embeddings matrix and a randomly initialized weight matrix.
--- The weight matrix is randomly initialized with values between -0.1 and 0.1.
--- Parameters:
---   embeddings: List of input embeddings.
---   outputEmbeddingSize: Size of the output embeddings.
--- Returns:
---   the query matrix.
-mkQueries = mkProjection
-
-mkProjection:: [Embedding] -> Int -> Matrix Double
--- [RAS25 p70]
--- Create the projection matrix for self-attention given a sequence of input embeddings and the output embedding size.
--- The projection matrix is computed as the product of the input embeddings matrix and a randomly initialized weight matrix.
--- The weight matrix is randomly initialized with values between -0.1 and 0.1.
--- Parameters:
---   embeddings: List of input embeddings.
---   outputEmbeddingSize: Size of the output embeddings.
--- Returns:
---   the projection matrix.
-mkProjection embeddings outputEmbeddingSize = 
-    let embeddingsMatrix = fromLists embeddings
-        inputEmbeddingSize = ncols embeddingsMatrix
-        weights = mkRandomMatrix inputEmbeddingSize outputEmbeddingSize
-        in embeddingsMatrix * weights
-
-mkRandomMatrix:: Int -> Int -> Matrix Double
-mkRandomMatrix rows cols = 
-    matrix rows cols (\_ -> randomRIO (-0.1, 0.1))
+mkRandomMatrix:: Int -> Int -> IO (Matrix Double)
+-- A rows x cols matrix with values drawn uniformly from [-0.1, 0.1].
+mkRandomMatrix rows cols =
+    do
+        values <- replicateM (rows * cols) (randomRIO (-0.1, 0.1))
+        return $ fromList rows cols values
 
 softmaxRows :: Matrix Double -> Matrix Double
 -- apply softmax to each row of a matrix
@@ -106,13 +122,13 @@ softmaxRows :: Matrix Double -> Matrix Double
 --   Matrix with softmax applied to each row.
 softmaxRows m =
     let rows = toLists m
-        smRows = Prelude.map softmax rows
+        smRows = map softmax rows
     in fromLists smRows
 
 -- Numerically stable softmax for a list of Doubles
 softmax :: [Double] -> [Double]
 softmax xs =
-    let maxX = Prelude.maximum xs
-        exps = Prelude.map (\x -> exp (x - maxX)) xs  -- subtract max for stability
+    let maxX = maximum xs
+        exps = map (\x -> exp (x - maxX)) xs  -- subtract max for stability
         sumExps = foldl' (+) 0 exps
-    in Prelude.map (/ sumExps) exps
+    in map (/ sumExps) exps
