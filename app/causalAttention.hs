@@ -1,7 +1,7 @@
 module CausalAttention (causalAttentionScores) where
 -- [RAS25 p74]
 import Data.Matrix (Matrix, matrix, nrows, elementwise, toLists, fromLists)
-import SelfAttention (SelfAttentionParams, attentionWeights2)
+import SelfAttention (SelfAttentionParams, attentionWeights)
 
 type Embedding = [Double]
 
@@ -33,9 +33,9 @@ trilMask n = matrix n n (\(i, j) -> if i >= j then 1.0 else 0.0)
 -- and earlier tokens, then each row is renormalised to sum to 1.
 causalAttentionScores :: SelfAttentionParams -> [Embedding] -> Matrix Double
 causalAttentionScores params embeddings =
-    let attentionWeights = attentionWeights2 params embeddings
-        mask = trilMask (nrows attentionWeights)
-        maskedAttentionWeights = elementwise (*) attentionWeights mask
+    let attentionWeights' = attentionWeights params embeddings
+        mask = trilMask (nrows attentionWeights')
+        maskedAttentionWeights = elementwise (*) attentionWeights' mask
     in normaliseMatrix maskedAttentionWeights
 
 normaliseMatrix:: Matrix Double -> Matrix Double

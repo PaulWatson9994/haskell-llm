@@ -1,12 +1,9 @@
 module ContextVectorTest(unitTests) where
 
-import Test.Tasty
-    ( defaultMain, withResource, testGroup, TestTree )
-import Test.Tasty.HUnit ( testCase, (@?=), assertFailure, Assertion, assertBool )
+import Test.Tasty ( testGroup, TestTree )
+import Test.Tasty.HUnit ( testCase, (@?=), Assertion, assertBool )
 
-import Control.Exception (try, IOException)
-
-import ContextVector (contextVector)
+import ContextVector (contextVector, attentionWeights, allContextVectors)
 
 type Embedding = [Double]
 
@@ -39,16 +36,30 @@ contextTestEmbeddingsP57 =  -- [RASCHKA26, p57]
 contextVectorP57 :: Embedding -- [RASCHKA26, p57]
 contextVectorP57 = [0.4419, 0.6515, 0.5683]
 
-main :: IO ()
-main = defaultMain tests
-
-tests :: TestTree
-tests = testGroup "Tests" [properties, unitTests, fileTests]
+contextVectorsP63 :: [Embedding] -- [RASCHKA26, p63]
+contextVectorsP63 =
+       [[0.4421, 0.5931, 0.5790],
+        [0.4419, 0.6515, 0.5683],
+        [0.4431, 0.6496, 0.5671],
+        [0.4304, 0.6298, 0.5510],
+        [0.4671, 0.5910, 0.5266],
+        [0.4177, 0.6503, 0.5645]]
 
 unitTests :: TestTree
-unitTests = testGroup "Unit tests"
-  [ testCase "Basic Context Vector Test" $
+unitTests = testGroup "Context Vector tests"
+  [ testCase "Basic Attention Score Test" $
+        length (attentionWeights contextTestEmbeddingsP57 2) @?= 6
+
+  , testCase "Attention Scores Normalisation Test" $
+        assertBool "Attention scores sum to 1" $
+            abs (sum (attentionWeights contextTestEmbeddingsP57 2) - 1) <= 1e-6
+
+  , testCase "Basic Context Vector Test" $
         assertApproxEqualEmbedding 1e-1 (contextVector contextTestEmbeddingsP57 2) contextVectorP57
+
+  , testCase "All Context Vectors Test" $
+        assertBool "All context vectors correct" $
+            all (uncurry (approxEqualLists 1e-1)) (zip (allContextVectors contextTestEmbeddingsP57) contextVectorsP63)
   ]
 
 assertApproxEqualEmbedding:: Double -> Embedding -> Embedding -> Assertion
@@ -58,3 +69,6 @@ assertApproxEqualEmbedding tolerance expected actual =
          ", but got " ++ show actual ++
          " (tolerance " ++ show tolerance ++ ")")
         (all (\(expt, act) -> abs (expt - act) <= tolerance) (zip expected actual))
+
+approxEqualLists :: Double -> [Double] -> [Double] -> Bool
+approxEqualLists tolerance expected actual = all (\(expt, act) -> abs (expt - act) <= tolerance) (zip expected actual)

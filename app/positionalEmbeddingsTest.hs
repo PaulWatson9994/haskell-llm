@@ -1,8 +1,7 @@
 module PositionalEmbeddingsTest(unitTests) where
 
-import Test.Tasty
-    ( defaultMain, withResource, testGroup, TestTree )
-import Test.Tasty.HUnit ( testCase, (@?=), assertFailure, Assertion, assertBool )
+import Test.Tasty ( testGroup, TestTree )
+import Test.Tasty.HUnit ( testCase, (@?=) )
 
 import PositionalEmbeddings (positionalEmbeddings)
 
@@ -25,7 +24,7 @@ import PositionalEmbeddings (positionalEmbeddings)
 
 
 unitTests :: TestTree
-unitTests = testGroup "Unit tests"
+unitTests = testGroup "Positional Embeddings tests"
   [ testCase "Basic Positional Embeddings Initialisation Test: Rows" $
         length (positionalEmbeddings 10 4 100) @?= 10
 

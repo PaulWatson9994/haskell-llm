@@ -103,12 +103,20 @@ executable tastyTest
     import:           warnings
     main-is:          tastyTest.hs
     other-modules:    Tokenise
+                    , TokeniseTest
                     , InputTargetPairs
+                    , InputTargetPairsTest
                     , Embeddings
+                    , EmbeddingsTest
                     , PositionalEmbeddings
+                    , PositionalEmbeddingsTest
                     , ContextVector
+                    , ContextVectorTest
+                    , FileTests
                     , SelfAttention
+                    , SelfAttentionTest
                     , CausalAttention
+                    , CausalAttentionTest
                     
     -- Other library packages from which modules are imported.
     build-depends:    base >= 4.7

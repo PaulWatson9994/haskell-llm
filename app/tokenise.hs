@@ -49,7 +49,9 @@ specialTokens = [unknown, endOfText]
 tokenToIdMapper :: [String] -> Map.Map String Int
 tokenToIdMapper tokens = Map.fromList (zip (sort uniqueTokens ++ specialTokens) [0..]) -- not sure why sorting is needed, but it is in the python version
   where
-    uniqueTokens = nub tokens
+    -- special tokens are added once at the end, so remove any already present
+    -- (tokenise always appends <endoftext>); otherwise an id would be skipped
+    uniqueTokens = filter (`notElem` specialTokens) (nub tokens)
 
 idToTokenMapper :: Map.Map String Int -> Map.Map Int String
 idToTokenMapper idMap = Map.fromList [(v, k) | (k, v) <- Map.toList idMap]

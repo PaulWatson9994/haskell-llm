@@ -1,7 +1,7 @@
 module SelfAttention
     ( SelfAttentionParams(..)
     , mkSelfAttentionParams
-    , attentionWeights2
+    , attentionWeights
     , selfAttention
     ) where
 
@@ -58,17 +58,17 @@ attentionScores params embeddings =
             keys = mkKeys params embeddings
         in multStd queries (transpose keys)
 
-attentionWeights:: Matrix Double -> Matrix Double -> Matrix Double
+scaleAttentionWeights:: Matrix Double -> Matrix Double -> Matrix Double
 -- Scale the scores by 1/sqrt(key dimension) and apply softmax to each row.
-attentionWeights scores keys =
+scaleAttentionWeights scores keys =
     softmaxRows $ scaleMatrix (1 / sqrt (fromIntegral (ncols keys))) scores
 
-attentionWeights2:: SelfAttentionParams -> [Embedding] -> Matrix Double
-attentionWeights2 params embeddings =
+attentionWeights:: SelfAttentionParams -> [Embedding] -> Matrix Double
+attentionWeights params embeddings =
     let
         keys = mkKeys params embeddings
         scores = attentionScores params embeddings
-    in attentionWeights scores keys
+    in scaleAttentionWeights scores keys
 
 contextVectors:: Matrix Double -> Matrix Double -> Matrix Double
 contextVectors weights values = multStd weights values
@@ -77,7 +77,7 @@ selfAttention:: SelfAttentionParams -> [Embedding] -> Matrix Double
 -- [RAS25 p71]
 -- Compute the context vectors for a sequence of input embeddings.
 selfAttention params embeddings =
-    contextVectors (attentionWeights2 params embeddings) (mkValues params embeddings)
+    contextVectors (attentionWeights params embeddings) (mkValues params embeddings)
 
 mkKeys:: SelfAttentionParams -> [Embedding] -> Matrix Double
 -- [RAS25 p66]
@@ -122,13 +122,13 @@ softmaxRows :: Matrix Double -> Matrix Double
 --   Matrix with softmax applied to each row.
 softmaxRows m =
     let rows = toLists m
-        smRows = map softmax rows
+        smRows = Prelude.map softmax rows
     in fromLists smRows
 
 -- Numerically stable softmax for a list of Doubles
 softmax :: [Double] -> [Double]
 softmax xs =
-    let maxX = maximum xs
-        exps = map (\x -> exp (x - maxX)) xs  -- subtract max for stability
+    let maxX = Prelude.maximum xs
+        exps = Prelude.map (\x -> exp (x - maxX)) xs  -- subtract max for stability
         sumExps = foldl' (+) 0 exps
-    in map (/ sumExps) exps
+    in Prelude.map (/ sumExps) exps
