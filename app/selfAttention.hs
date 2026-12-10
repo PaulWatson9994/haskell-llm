@@ -122,13 +122,13 @@ softmaxRows :: Matrix Double -> Matrix Double
 --   Matrix with softmax applied to each row.
 softmaxRows m =
     let rows = toLists m
-        smRows = Prelude.map softmax rows
+        smRows = map softmax rows
     in fromLists smRows
 
 -- Numerically stable softmax for a list of Doubles
 softmax :: [Double] -> [Double]
 softmax xs =
-    let maxX = Prelude.maximum xs
-        exps = Prelude.map (\x -> exp (x - maxX)) xs  -- subtract max for stability
+    let maxX = maximum xs
+        exps = map (\x -> exp (x - maxX)) xs  -- subtract max for stability
         sumExps = foldl' (+) 0 exps
-    in Prelude.map (/ sumExps) exps
+    in map (/ sumExps) exps
